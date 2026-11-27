@@ -1,0 +1,21 @@
+# Credenciales y configuración local
+config.json
+**/config.json
+.env
+*.env
+
+# Binarios y bases de datos locales
+*.exe
+*.db
+*.sqlite
+
+# Dependencias y builds de frontend
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+backend/cmd/api/dist/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

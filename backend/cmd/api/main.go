@@ -1,0 +1,51 @@
+package main
+
+import (
+	"embed"
+	"io/fs"
+	"log"
+	"net/http"
+
+	"github.com/EzequielN24/PartSync/backend/internal/database"
+	"github.com/EzequielN24/PartSync/backend/internal/excel"
+	"github.com/EzequielN24/PartSync/backend/internal/handler"
+	"github.com/EzequielN24/PartSync/backend/internal/repository"
+	"github.com/EzequielN24/PartSync/backend/internal/service"
+)
+
+//go:embed dist
+var distFS embed.FS
+
+func main() {
+	db, err := database.DBConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	repo := repository.NewRepuestoRepository(db)
+
+	parsers := map[string]excel.Parser{
+		"EMSF":              excel.NewEMSFParser(),
+		"JUNTAS PAMPA":      excel.NewJuntasPampaParser(),
+		"DISTRIBUIDORA VIP": excel.NewDistribuidoraVipParser(),
+		"RIVALTA":           excel.NewRivaltaParser(),
+		"PESARO":            excel.NewPesaroParser(),
+	}
+
+	svc := service.NewRepuestoService(repo, parsers)
+	h := handler.NewRepuestoHandler(svc)
+
+	mux := http.NewServeMux()
+	h.RegisterRoutes(mux)
+
+	subFS, err := fs.Sub(distFS, "dist")
+	if err != nil {
+		log.Fatal(err)
+	}
+	mux.Handle("/", http.FileServer(http.FS(subFS)))
+
+	log.Println("Servidor escuchando en http://localhost:8080")
+	if err := http.ListenAndServe(":8080", handler.WithCORS(mux)); err != nil {
+		log.Fatal(err)
+	}
+}

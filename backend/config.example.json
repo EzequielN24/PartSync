@@ -1,0 +1,3 @@
+{
+    "dsn": "usuario:contraseña@tcp(127.0.0.1:3306)/partsync?charset=utf8mb4&parseTime=True&loc=Local"
+}
