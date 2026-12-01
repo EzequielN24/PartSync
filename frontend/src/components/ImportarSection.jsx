@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Check,
   PlusCircle,
+  Calendar,
 } from 'lucide-react';
 import { formatFechaModificacion, importarLista } from '../api/repuestos';
 import {
@@ -60,10 +61,35 @@ function formatDateTime(isoString) {
   }
 }
 
+function getTodayInputDate() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function getFileInputDate(file) {
+  const timestamp = typeof file?.lastModified === 'number' ? file.lastModified : Date.now();
+  const date = new Date(timestamp);
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function formatInputDateToDDMMYYYY(isoDate) {
+  if (!isoDate || typeof isoDate !== 'string') return '';
+  const [yyyy, mm, dd] = isoDate.split('-');
+  if (!yyyy || !mm || !dd) return isoDate;
+  return `${dd}-${mm}-${yyyy}`;
+}
+
 export function ImportarSection({ onGoToSearch }) {
   const [selectedProviderId, setSelectedProviderId] = useState(PROVEEDORES[0]?.id || 'EMSF');
   const [customProvider, setCustomProvider] = useState('');
   const [file, setFile] = useState(null);
+  const [fechaLista, setFechaLista] = useState(() => getTodayInputDate());
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -75,6 +101,27 @@ export function ImportarSection({ onGoToSearch }) {
   const effectiveProvider =
     selectedProviderId === '__CUSTOM__' ? customProvider.trim().toUpperCase() : selectedProviderId;
 
+  const activeProviderConfig = getProveedorByKey(effectiveProvider);
+  const acceptedExtensions = activeProviderConfig?.acceptedExtensions || ['.xlsx'];
+  const acceptsPdf = acceptedExtensions.includes('.pdf');
+  const acceptAttr = acceptsPdf
+    ? '.xlsx,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf'
+    : '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const extensionsLabel = acceptedExtensions.join(' o ');
+
+  const handleSelectProvider = (nextId) => {
+    setSelectedProviderId(nextId);
+    setError('');
+
+    const nextExtensions = getProveedorByKey(nextId)?.acceptedExtensions || ['.xlsx'];
+    if (file && !nextExtensions.some((ext) => file.name.toLowerCase().endsWith(ext))) {
+      setFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
   const validateAndSetFile = (candidate) => {
     setError('');
     setResult(null);
@@ -82,8 +129,9 @@ export function ImportarSection({ onGoToSearch }) {
     if (!candidate) return;
 
     const lowerName = candidate.name.toLowerCase();
-    if (!lowerName.endsWith('.xlsx')) {
-      setError('El archivo debe tener formato Excel (.xlsx).');
+    const isValidExt = acceptedExtensions.some((ext) => lowerName.endsWith(ext));
+    if (!isValidExt) {
+      setError(`El archivo debe tener formato ${extensionsLabel}.`);
       return;
     }
 
@@ -127,13 +175,18 @@ export function ImportarSection({ onGoToSearch }) {
     }
 
     if (!file) {
-      setError('Seleccioná un archivo .xlsx antes de importar.');
+      setError(`Seleccioná un archivo ${extensionsLabel} antes de importar.`);
+      return;
+    }
+
+    if (!fechaLista) {
+      setError('Ingresá la fecha de la lista de precios.');
       return;
     }
 
     setLoading(true);
     try {
-      const fechaModificacion = formatFechaModificacion(file);
+      const fechaModificacion = formatInputDateToDDMMYYYY(fechaLista);
       const response = await importarLista({
         proveedor: effectiveProvider,
         file,
@@ -147,6 +200,7 @@ export function ImportarSection({ onGoToSearch }) {
         proveedor: response.proveedor || effectiveProvider,
         cantidad: response.cantidad ?? 0,
         fileName: file.name,
+        fechaLista: fechaModificacion,
         importedAt: new Date().toISOString(),
       };
 
@@ -173,7 +227,7 @@ export function ImportarSection({ onGoToSearch }) {
             Cargar Listas de Precios
           </h1>
           <p className="section-subtitle">
-            Subí el archivo Excel (.xlsx) correspondiente a cada proveedor para actualizar el catálogo.
+            Subí la lista de precios correspondiente a cada proveedor para actualizar el catálogo.
           </p>
         </div>
       </div>
@@ -191,10 +245,7 @@ export function ImportarSection({ onGoToSearch }) {
                       key={prov.id}
                       type="button"
                       className={`provider-option ${isSelected ? 'selected' : ''}`}
-                      onClick={() => {
-                        setSelectedProviderId(prov.id);
-                        setError('');
-                      }}
+                      onClick={() => handleSelectProvider(prov.id)}
                     >
                       <div className="provider-option-header">
                         <div className="provider-logo-box">
@@ -219,10 +270,7 @@ export function ImportarSection({ onGoToSearch }) {
                 <button
                   type="button"
                   className={`provider-option ${selectedProviderId === '__CUSTOM__' ? 'selected' : ''}`}
-                  onClick={() => {
-                    setSelectedProviderId('__CUSTOM__');
-                    setError('');
-                  }}
+                  onClick={() => handleSelectProvider('__CUSTOM__')}
                 >
                   <div className="provider-option-header">
                     <div className="provider-logo-box provider-logo-box--icon">
@@ -253,11 +301,11 @@ export function ImportarSection({ onGoToSearch }) {
             </div>
 
             <div className="form-group">
-              <label className="form-label">2. Adjuntá el archivo Excel (.xlsx)</label>
+              <label className="form-label">2. Adjuntá el archivo ({extensionsLabel})</label>
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept={acceptAttr}
                 onChange={handleFileChange}
                 hidden
               />
@@ -290,7 +338,8 @@ export function ImportarSection({ onGoToSearch }) {
                       Hacé clic para seleccionar o arrastrá tu archivo aquí
                     </p>
                     <p className="dropzone-hint">
-                      Solo archivos <strong>.xlsx</strong> — tamaño máximo {MAX_FILE_SIZE_MB} MB
+                      Solo archivos <strong>{extensionsLabel}</strong> — tamaño máximo{' '}
+                      {MAX_FILE_SIZE_MB} MB
                     </p>
                   </>
                 ) : (
@@ -315,6 +364,43 @@ export function ImportarSection({ onGoToSearch }) {
                       <Trash2 size={16} />
                     </button>
                   </div>
+                )}
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="fecha-lista-input">
+                3. Fecha de la lista de precios
+              </label>
+              <div className="date-field-row">
+                <div className="date-input-wrap">
+                  <span className="date-input-icon" aria-hidden="true">
+                    <Calendar size={17} />
+                  </span>
+                  <input
+                    id="fecha-lista-input"
+                    type="date"
+                    className="date-input"
+                    value={fechaLista}
+                    onChange={(e) => setFechaLista(e.target.value)}
+                    required
+                  />
+                </div>
+
+                {fechaLista && (
+                  <span className="date-preview-pill">
+                    Se enviará: <strong>{formatInputDateToDDMMYYYY(fechaLista)}</strong>
+                  </span>
+                )}
+
+                {file && (
+                  <button
+                    type="button"
+                    className="btn-link-subtle"
+                    onClick={() => setFechaLista(getFileInputDate(file))}
+                  >
+                    Usar fecha del archivo ({formatFechaModificacion(file)})
+                  </button>
                 )}
               </div>
             </div>
@@ -373,7 +459,7 @@ export function ImportarSection({ onGoToSearch }) {
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={loading || !file || !effectiveProvider}
+                disabled={loading || !file || !effectiveProvider || !fechaLista}
               >
                 {loading ? (
                   <>
@@ -442,7 +528,10 @@ export function ImportarSection({ onGoToSearch }) {
                     <div className="history-file" title={item.fileName}>
                       {item.fileName}
                     </div>
-                    <div className="history-date">{formatDateTime(item.importedAt)}</div>
+                    <div className="history-date">
+                      {item.fechaLista ? `Lista: ${item.fechaLista} · ` : ''}
+                      Cargado: {formatDateTime(item.importedAt)}
+                    </div>
                   </div>
                 );
               })}

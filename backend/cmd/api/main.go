@@ -1,8 +1,7 @@
 package main
 
 import (
-	"embed"
-	"io/fs"
+	_ "embed"
 	"log"
 	"net/http"
 
@@ -13,8 +12,8 @@ import (
 	"github.com/EzequielN24/PartSync/backend/internal/service"
 )
 
-//go:embed dist
-var distFS embed.FS
+/*go:embed dist
+var distFS embed.FS*/
 
 func main() {
 	db, err := database.DBConnection()
@@ -30,6 +29,10 @@ func main() {
 		"DISTRIBUIDORA VIP": excel.NewDistribuidoraVipParser(),
 		"RIVALTA":           excel.NewRivaltaParser(),
 		"PESARO":            excel.NewPesaroParser(),
+		"RG FRENOS":         excel.NewRgFrenosParser(),
+		"SP":                excel.NewSPParser(),
+		"MERCOSIL":          excel.NewMercosilParser(),
+		"KORPER":            excel.NewKorperParser(),
 	}
 
 	svc := service.NewRepuestoService(repo, parsers)
@@ -37,13 +40,13 @@ func main() {
 
 	mux := http.NewServeMux()
 	h.RegisterRoutes(mux)
-
-	subFS, err := fs.Sub(distFS, "dist")
-	if err != nil {
-		log.Fatal(err)
-	}
-	mux.Handle("/", http.FileServer(http.FS(subFS)))
-
+	/*
+		subFS, err := fs.Sub(distFS, "dist")
+		if err != nil {
+			log.Fatal(err)
+		}
+		mux.Handle("/", http.FileServer(http.FS(subFS)))
+	*/
 	log.Println("Servidor escuchando en http://localhost:8080")
 	if err := http.ListenAndServe(":8080", handler.WithCORS(mux)); err != nil {
 		log.Fatal(err)

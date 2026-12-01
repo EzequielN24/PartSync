@@ -1,12 +1,14 @@
 package excel
 
 import (
+	"bytes"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 
 	models "github.com/EzequielN24/PartSync/backend/internal/models"
-	"github.com/xuri/excelize/v2"
+	"github.com/ledongthuc/pdf"
 )
 
 type EMSFParser struct{}
@@ -15,51 +17,51 @@ func NewEMSFParser() Parser {
 	return &EMSFParser{}
 }
 
-func (p *EMSFParser) Parse(r io.Reader, fecha string) ([]models.Repuesto, error) {
-	f, err := excelize.OpenReader(r)
-	if err != nil {
-		return nil, fmt.Errorf("error al abrir el archivo EMSF: %w", err)
-	}
-	defer f.Close()
+// lineaEMSFRegex captura cada ítem: código, descripción (puede tener saltos de línea) y precio ($ 1.234,56).
+var lineaEMSFRegex = regexp.MustCompile(`(?m)^(\d+)\s+([^$]+?)\s+\$\s*([\d.]+,\d{2})`)
 
-	rows, err := f.GetRows("Lista de Precios")
+func (p *EMSFParser) Parse(r io.Reader, _ string) ([]models.Repuesto, error) {
+	data, err := io.ReadAll(r)
 	if err != nil {
-		return nil, fmt.Errorf("error al leer la hoja 'Lista de Precios': %w", err)
+		return nil, fmt.Errorf("error al leer el PDF de EMSF: %w", err)
+	}
+
+	pdfReader, err := pdf.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, fmt.Errorf("error al abrir el PDF de EMSF: %w", err)
 	}
 
 	var repuestos []models.Repuesto
+	numPages := pdfReader.NumPage()
 
-	// Empezamos en el índice 7 (fila 8 en Excel).
-	for i := 7; i < len(rows); i++ {
-		row := rows[i]
-
-		// Si la fila está vacía o no tiene suficientes columnas, la saltamos.
-		if len(row) < 3 {
+	for pageNum := 1; pageNum <= numPages; pageNum++ {
+		page := pdfReader.Page(pageNum)
+		if page.V.IsNull() {
 			continue
 		}
 
-		// Ajustá estos índices (0=A, 1=B, 2=C, etc.) según las columnas reales de tu Excel.
-		codigo := strings.TrimSpace(row[0])
-		descripcion := strings.TrimSpace(row[1])
-		precioStr := strings.TrimSpace(row[2])
-
-		if codigo == "" && descripcion == "" {
-			continue
-		}
-
-		precio, err := parsePrecio(precioStr)
+		text, err := page.GetPlainText(nil)
 		if err != nil {
-			// Si una fila tiene un precio inválido (ej. un subtítulo), la saltamos.
 			continue
 		}
 
-		repuestos = append(repuestos, models.Repuesto{
-			Codigo:           codigo,
-			Descripcion:      descripcion,
-			Precio:           precio,
-			ListaProveniente: "EMSF",
-			Fecha:            fecha,
-		})
+		for _, matches := range lineaEMSFRegex.FindAllStringSubmatch(text, -1) {
+			codigo := strings.TrimSpace(matches[1])
+			descripcion := strings.Join(strings.Fields(matches[2]), " ")
+			precioStr := strings.TrimSpace(matches[3])
+
+			precio, err := parsePrecio(precioStr)
+			if err != nil {
+				continue
+			}
+
+			repuestos = append(repuestos, models.Repuesto{
+				Codigo:           codigo,
+				Descripcion:      descripcion,
+				Precio:           precio,
+				ListaProveniente: "EMSF",
+			})
+		}
 	}
 
 	return repuestos, nil

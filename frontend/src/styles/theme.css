@@ -1224,6 +1224,77 @@ body {
   color: var(--text-muted);
 }
 
+.date-field-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.date-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.date-input-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--brand-primary);
+  display: inline-flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.date-input {
+  height: 44px;
+  padding: 0 14px 0 38px;
+  border: 2px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.date-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(51, 78, 172, 0.14);
+}
+
+.date-preview-pill {
+  font-size: 0.82rem;
+  color: var(--brand-primary-dark);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+
+.btn-link-subtle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--brand-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: background-color 0.15s ease;
+}
+
+.btn-link-subtle:hover {
+  background: var(--bg-subtle);
+}
+
 .import-actions {
   display: flex;
   align-items: center;

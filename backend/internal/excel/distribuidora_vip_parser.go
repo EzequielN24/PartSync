@@ -22,7 +22,7 @@ func (p *DistribuidoraVipParser) Parse(r io.Reader, fecha string) ([]models.Repu
 	}
 	defer f.Close()
 
-	paginas := []string{"Acc Vip", "Bepo", "Fabbof"}
+	paginas := []string{"Acc Vip", "Bepo", "Fabbof", "American Glass", "Fra", "Fitam"}
 	var repuestos []models.Repuesto
 
 	for _, pag := range paginas {
