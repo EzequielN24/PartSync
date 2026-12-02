@@ -71,12 +71,47 @@ export const PROVEEDORES = [
     acceptedExtensions: ['.xlsx'],
     activo: true,
   },
+  {
+    id: 'TODO BUJE',
+    nombre: 'Movigom (Todo Buje)',
+    descripcion: 'Listas Movigom / Todo Buje por línea (.xlsx)',
+    logo: '/img/proveedores/movigom.png',
+    acceptedExtensions: ['.xlsx'],
+    activo: true,
+    sublistas: [
+      { id: 'TODO BUJE - BUJES', nombre: 'Bujes' },
+      { id: 'TODO BUJE - CHIPI', nombre: 'Chipi' },
+      { id: 'TODO BUJE - CRV', nombre: 'CRV' },
+      { id: 'TODO BUJE - ELASTICOS', nombre: 'Elásticos' },
+      { id: 'TODO BUJE - FEY', nombre: 'Fey' },
+      { id: 'TODO BUJE - FUNDICION', nombre: 'Fundición' },
+      { id: 'TODO BUJE - PULMONES', nombre: 'Pulmones' },
+      { id: 'TODO BUJE - RIVERTEC', nombre: 'Rivertec' },
+    ],
+  },
 ];
 
 export function getProveedorByKey(key) {
   if (!key) return null;
   const normalized = String(key).trim().toUpperCase();
-  return PROVEEDORES.find((prov) => prov.id === normalized) || null;
+
+  for (const prov of PROVEEDORES) {
+    if (prov.id === normalized) {
+      return prov;
+    }
+    if (Array.isArray(prov.sublistas)) {
+      const sub = prov.sublistas.find((item) => item.id === normalized);
+      if (sub) {
+        return {
+          ...prov,
+          id: sub.id,
+          nombre: `Movigom · ${sub.nombre}`,
+        };
+      }
+    }
+  }
+
+  return null;
 }
 
 export const MAX_FILE_SIZE_MB = 20;

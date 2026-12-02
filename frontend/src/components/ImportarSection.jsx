@@ -87,6 +87,7 @@ function formatInputDateToDDMMYYYY(isoDate) {
 
 export function ImportarSection({ onGoToSearch }) {
   const [selectedProviderId, setSelectedProviderId] = useState(PROVEEDORES[0]?.id || 'EMSF');
+  const [selectedSublistId, setSelectedSublistId] = useState('');
   const [customProvider, setCustomProvider] = useState('');
   const [file, setFile] = useState(null);
   const [fechaLista, setFechaLista] = useState(() => getTodayInputDate());
@@ -98,10 +99,18 @@ export function ImportarSection({ onGoToSearch }) {
 
   const fileInputRef = useRef(null);
 
-  const effectiveProvider =
-    selectedProviderId === '__CUSTOM__' ? customProvider.trim().toUpperCase() : selectedProviderId;
+  const selectedProviderConfig =
+    selectedProviderId === '__CUSTOM__' ? null : getProveedorByKey(selectedProviderId);
+  const hasSublistas = Array.isArray(selectedProviderConfig?.sublistas) && selectedProviderConfig.sublistas.length > 0;
 
-  const activeProviderConfig = getProveedorByKey(effectiveProvider);
+  const effectiveProvider =
+    selectedProviderId === '__CUSTOM__'
+      ? customProvider.trim().toUpperCase()
+      : hasSublistas
+        ? selectedSublistId
+        : selectedProviderId;
+
+  const activeProviderConfig = getProveedorByKey(effectiveProvider) || selectedProviderConfig;
   const acceptedExtensions = activeProviderConfig?.acceptedExtensions || ['.xlsx'];
   const acceptsPdf = acceptedExtensions.includes('.pdf');
   const acceptAttr = acceptsPdf
@@ -113,7 +122,14 @@ export function ImportarSection({ onGoToSearch }) {
     setSelectedProviderId(nextId);
     setError('');
 
-    const nextExtensions = getProveedorByKey(nextId)?.acceptedExtensions || ['.xlsx'];
+    const nextConfig = nextId === '__CUSTOM__' ? null : getProveedorByKey(nextId);
+    if (Array.isArray(nextConfig?.sublistas) && nextConfig.sublistas.length > 0) {
+      setSelectedSublistId(nextConfig.sublistas[0].id);
+    } else {
+      setSelectedSublistId('');
+    }
+
+    const nextExtensions = nextConfig?.acceptedExtensions || ['.xlsx'];
     if (file && !nextExtensions.some((ext) => file.name.toLowerCase().endsWith(ext))) {
       setFile(null);
       if (fileInputRef.current) {
@@ -288,6 +304,33 @@ export function ImportarSection({ onGoToSearch }) {
                   </span>
                 </button>
               </div>
+
+              {hasSublistas && (
+                <div className="sublist-panel" role="group" aria-label={`Sublistas de ${selectedProviderConfig.nombre}`}>
+                  <div className="sublist-header">
+                    Seleccioná la lista de <strong>{selectedProviderConfig.nombre}</strong>:
+                  </div>
+                  <div className="sublist-grid">
+                    {selectedProviderConfig.sublistas.map((sub) => {
+                      const isSubSelected = selectedSublistId === sub.id;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          className={`sublist-pill ${isSubSelected ? 'selected' : ''}`}
+                          onClick={() => {
+                            setSelectedSublistId(sub.id);
+                            setError('');
+                          }}
+                        >
+                          {isSubSelected && <Check size={14} />}
+                          <span>{sub.nombre}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {selectedProviderId === '__CUSTOM__' && (
                 <input

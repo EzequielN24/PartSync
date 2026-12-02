@@ -1132,6 +1132,57 @@ body {
   background: #ffffff;
 }
 
+.sublist-panel {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-body);
+  border: 1px solid var(--border-strong);
+  animation: expandFade 0.16s ease-out;
+}
+
+.sublist-header {
+  font-size: 0.85rem;
+  color: var(--brand-primary-dark);
+  margin-bottom: 10px;
+}
+
+.sublist-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sublist-pill {
+  appearance: none;
+  border: 1.5px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sublist-pill:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+  background: var(--surface-muted);
+}
+
+.sublist-pill.selected {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(51, 78, 172, 0.24);
+}
+
 .custom-provider-input:focus {
   outline: none;
   border-color: var(--brand-primary);

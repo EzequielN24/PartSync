@@ -24,15 +24,23 @@ func main() {
 	repo := repository.NewRepuestoRepository(db)
 
 	parsers := map[string]excel.Parser{
-		"EMSF":              excel.NewEMSFParser(),
-		"JUNTAS PAMPA":      excel.NewJuntasPampaParser(),
-		"DISTRIBUIDORA VIP": excel.NewDistribuidoraVipParser(),
-		"RIVALTA":           excel.NewRivaltaParser(),
-		"PESARO":            excel.NewPesaroParser(),
-		"RG FRENOS":         excel.NewRgFrenosParser(),
-		"SP":                excel.NewSPParser(),
-		"MERCOSIL":          excel.NewMercosilParser(),
-		"KORPER":            excel.NewKorperParser(),
+		"EMSF":                  excel.NewEMSFParser(),
+		"JUNTAS PAMPA":          excel.NewJuntasPampaParser(),
+		"DISTRIBUIDORA VIP":     excel.NewDistribuidoraVipParser(),
+		"RIVALTA":               excel.NewRivaltaParser(),
+		"PESARO":                excel.NewPesaroParser(),
+		"RG FRENOS":             excel.NewRgFrenosParser(),
+		"SP":                    excel.NewSPParser(),
+		"MERCOSIL":              excel.NewMercosilParser(),
+		"KORPER":                excel.NewKorperParser(),
+		"TODO BUJE - BUJES":     excel.NewTodoBujeBujesParser(),
+		"TODO BUJE - CHIPI":     excel.NewTodoBujeChipiParser(),
+		"TODO BUJE - CRV":       excel.NewTodoBujeCRVParser(),
+		"TODO BUJE - ELASTICOS": excel.NewTodoBujeElasticosParser(),
+		"TODO BUJE - FEY":       excel.NewTodoBujeFeyParser(),
+		"TODO BUJE - FUNDICION": excel.NewTodoBujeFundicionParser(),
+		"TODO BUJE - PULMONES":  excel.NewTodoBujePulmonesParser(),
+		"TODO BUJE - RIVERTEC":  excel.NewTodoBujeRivertecParser(),
 	}
 
 	svc := service.NewRepuestoService(repo, parsers)
