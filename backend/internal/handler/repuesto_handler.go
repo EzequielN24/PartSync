@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"github.com/EzequielN24/PartSync/backend/internal/service"
 )
@@ -17,20 +18,44 @@ func NewRepuestoHandler(service service.RepuestoService) *RepuestoHandler {
 
 // RegisterRoutes registra los endpoints HTTP del módulo de repuestos.
 func (h *RepuestoHandler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/repuestos", h.Buscar)
-	mux.HandleFunc("POST /api/importar", h.Importar)
+	mux.HandleFunc("GET /v1/repuestos", h.Buscar)
+	mux.HandleFunc("POST /v1/importar", h.Importar)
 }
 
 func (h *RepuestoHandler) Buscar(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query().Get("q")
 
-	repuestos, err := h.service.Buscar(r.Context(), query)
+	page := 1
+	if p, err := strconv.Atoi(r.URL.Query().Get("page")); err == nil && p > 0 {
+		page = p
+	}
+
+	limit := 50
+	if l, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && l > 0 {
+		limit = l
+	}
+	if limit > 200 {
+		limit = 200
+	}
+
+	repuestos, total, err := h.service.Buscar(r.Context(), query, page, limit)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 
-	writeJSON(w, http.StatusOK, repuestos)
+	totalPages := 0
+	if total > 0 {
+		totalPages = int((total + int64(limit) - 1) / int64(limit))
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items":      repuestos,
+		"total":      total,
+		"page":       page,
+		"limit":      limit,
+		"totalPages": totalPages,
+	})
 }
 
 func (h *RepuestoHandler) Importar(w http.ResponseWriter, r *http.Request) {
@@ -81,9 +106,10 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 // WithCORS permite que el frontend (React) haga peticiones al backend en desarrollo.
 func WithCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:5173")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Max-Age", "86400")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)

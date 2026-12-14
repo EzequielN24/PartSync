@@ -87,6 +87,8 @@ export function BuscadorSection({ onGoToImport }) {
   const [selectedProvider, setSelectedProvider] = useState('TODOS');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalResults, setTotalResults] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [expandedRowKey, setExpandedRowKey] = useState(null);
   const [markupPercent, setMarkupPercent] = useState('');
   const [includeIva, setIncludeIva] = useState(false);
@@ -96,7 +98,7 @@ export function BuscadorSection({ onGoToImport }) {
   const resultsCardRef = useRef(null);
   const abortRef = useRef(null);
 
-  const executeSearch = async (term) => {
+  const executeSearch = async (term, page = 1) => {
     const trimmed = term.trim();
 
     if (abortRef.current) {
@@ -105,6 +107,8 @@ export function BuscadorSection({ onGoToImport }) {
 
     if (!trimmed) {
       setResults([]);
+      setTotalResults(0);
+      setTotalPages(0);
       setError('');
       setLoading(false);
       setHasSearched(false);
@@ -122,14 +126,22 @@ export function BuscadorSection({ onGoToImport }) {
     setHasSearched(true);
 
     try {
-      const data = await buscarRepuestos(trimmed, { signal: controller.signal });
-      setResults(data);
+      const data = await buscarRepuestos(trimmed, {
+        page,
+        limit: PAGE_SIZE,
+        signal: controller.signal,
+      });
+      setResults(data.items);
+      setTotalResults(data.total);
+      setTotalPages(data.totalPages);
+      setCurrentPage(data.page);
       setSelectedProvider('TODOS');
-      setCurrentPage(1);
       setExpandedRowKey(null);
     } catch (err) {
       if (err.name === 'AbortError') return;
       setResults([]);
+      setTotalResults(0);
+      setTotalPages(0);
       setError(
         err.message ||
           'No se pudo conectar con el servidor. Verificá que el backend esté corriendo en http://localhost:8080.'
@@ -143,7 +155,7 @@ export function BuscadorSection({ onGoToImport }) {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      executeSearch(query);
+      executeSearch(query, 1);
     }, 300);
 
     return () => clearTimeout(timer);
@@ -157,7 +169,7 @@ export function BuscadorSection({ onGoToImport }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    executeSearch(query);
+    executeSearch(query, 1);
   };
 
   const handleClear = () => {
@@ -184,19 +196,17 @@ export function BuscadorSection({ onGoToImport }) {
       }
       return { key, direction: 'asc' };
     });
-    setCurrentPage(1);
     setExpandedRowKey(null);
   };
 
   const handleProviderFilter = (prov) => {
     setSelectedProvider(prov);
-    setCurrentPage(1);
     setExpandedRowKey(null);
   };
 
   const handlePageChange = (page) => {
-    setCurrentPage(page);
-    setExpandedRowKey(null);
+    if (page < 1 || page > totalPages || page === currentPage) return;
+    executeSearch(query, page);
     resultsCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -230,15 +240,10 @@ export function BuscadorSection({ onGoToImport }) {
     });
   }, [results, selectedProvider, sortConfig]);
 
-  const totalPages = Math.ceil(displayedResults.length / PAGE_SIZE);
   const safePage = Math.min(currentPage, Math.max(1, totalPages));
   const startIndex = (safePage - 1) * PAGE_SIZE;
-  const endIndex = Math.min(startIndex + PAGE_SIZE, displayedResults.length);
-
-  const paginatedResults = useMemo(
-    () => displayedResults.slice(startIndex, endIndex),
-    [displayedResults, startIndex, endIndex]
-  );
+  const endIndex = startIndex + results.length;
+  const paginatedResults = displayedResults;
 
   const pageNumbers = useMemo(
     () => getPageNumbers(safePage, totalPages),
@@ -304,7 +309,7 @@ export function BuscadorSection({ onGoToImport }) {
             type="button"
             className="btn btn-secondary"
             style={{ padding: '7px 12px', fontSize: '0.84rem' }}
-            onClick={() => executeSearch(query)}
+            onClick={() => executeSearch(query, currentPage)}
           >
             <RefreshCw size={15} />
             <span>Reintentar</span>
@@ -371,7 +376,7 @@ export function BuscadorSection({ onGoToImport }) {
                     <strong>
                       {startIndex + 1}–{endIndex}
                     </strong>{' '}
-                    de <strong>{displayedResults.length.toLocaleString('es-AR')}</strong> repuestos
+                    de <strong>{totalResults.toLocaleString('es-AR')}</strong> repuestos
                   </span>
                 ) : (
                   <span>
@@ -595,7 +600,7 @@ export function BuscadorSection({ onGoToImport }) {
               <nav className="pagination-bar" aria-label="Paginación de resultados">
                 <span className="pagination-info">
                   Mostrando <strong>{startIndex + 1}–{endIndex}</strong> de{' '}
-                  <strong>{displayedResults.length.toLocaleString('es-AR')}</strong> artículos
+                  <strong>{totalResults.toLocaleString('es-AR')}</strong> artículos
                 </span>
 
                 <div className="pagination-controls">

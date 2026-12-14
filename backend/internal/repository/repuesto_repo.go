@@ -12,7 +12,7 @@ import (
 type RepuestoRepository interface {
 	GetAll(ctx context.Context) ([]models.Repuesto, error)
 	GetByID(ctx context.Context, id uint) (*models.Repuesto, error)
-	Search(ctx context.Context, query string) ([]models.Repuesto, error)
+	Search(ctx context.Context, query string, page int, limit int) ([]models.Repuesto, int64, error)
 	Create(ctx context.Context, repuesto *models.Repuesto) error
 	ReplaceByLista(ctx context.Context, lista string, repuestos []models.Repuesto) error
 	Delete(ctx context.Context, id uint) error
@@ -42,17 +42,27 @@ func (r *repuestoRepo) GetByID(ctx context.Context, id uint) (*models.Repuesto, 
 	return &repuesto, nil
 }
 
-func (r *repuestoRepo) Search(ctx context.Context, query string) ([]models.Repuesto, error) {
+func (r *repuestoRepo) Search(ctx context.Context, query string, page int, limit int) ([]models.Repuesto, int64, error) {
 	var repuestos []models.Repuesto
+	var total int64
 
 	// Limpiamos espacios y pasamos a minúsculas para buscar sin importar mayúsculas.
 	q := "%" + strings.ToLower(strings.TrimSpace(query)) + "%"
 
-	err := r.db.WithContext(ctx).
-		Where("LOWER(codigo) LIKE ? OR LOWER(descripcion) LIKE ?", q, q).
-		Find(&repuestos).Error
+	baseQuery := r.db.WithContext(ctx).
+		Model(&models.Repuesto{}).
+		Where("LOWER(codigo) LIKE ? OR LOWER(descripcion) LIKE ?", q, q)
 
-	return repuestos, err
+	if err := baseQuery.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	offset := (page - 1) * limit
+	if err := baseQuery.Limit(limit).Offset(offset).Find(&repuestos).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return repuestos, total, nil
 }
 
 func (r *repuestoRepo) Create(ctx context.Context, repuesto *models.Repuesto) error {
