@@ -13,17 +13,22 @@ async function parseErrorMessage(response, fallback) {
 }
 
 /**
- * Busca repuestos por código o descripción.
- * GET /api/repuestos?q={texto}
+ * Busca repuestos por código o descripción con paginación en el servidor.
+ * GET /v1/repuestos?q={texto}&page={pagina}&limit={limite}
  */
-export async function buscarRepuestos(query, { signal } = {}) {
+export async function buscarRepuestos(query, { page = 1, limit = 50, signal } = {}) {
   const trimmed = query.trim();
   if (!trimmed) {
-    return [];
+    return { items: [], total: 0, page: 1, limit, totalPages: 0 };
   }
 
-  const params = new URLSearchParams({ q: trimmed });
-  const response = await fetch(`${API_BASE_URL}/api/repuestos?${params.toString()}`, {
+  const params = new URLSearchParams({
+    q: trimmed,
+    page: String(page),
+    limit: String(limit),
+  });
+
+  const response = await fetch(`${API_BASE_URL}/v1/repuestos?${params.toString()}`, {
     method: 'GET',
     signal,
   });
@@ -37,7 +42,33 @@ export async function buscarRepuestos(query, { signal } = {}) {
   }
 
   const data = await response.json();
-  return Array.isArray(data) ? data : [];
+  if (Array.isArray(data)) {
+    return {
+      items: data,
+      total: data.length,
+      page,
+      limit,
+      totalPages: data.length > 0 ? Math.ceil(data.length / limit) : 0,
+    };
+  }
+
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const total = typeof data?.total === 'number' ? data.total : items.length;
+  const currentLimit = typeof data?.limit === 'number' && data.limit > 0 ? data.limit : limit;
+  const totalPages =
+    typeof data?.totalPages === 'number'
+      ? data.totalPages
+      : total > 0
+        ? Math.ceil(total / currentLimit)
+        : 0;
+
+  return {
+    items,
+    total,
+    page: typeof data?.page === 'number' && data.page > 0 ? data.page : page,
+    limit: currentLimit,
+    totalPages,
+  };
 }
 
 /**
@@ -54,7 +85,7 @@ export function formatFechaModificacion(file) {
 
 /**
  * Importa una lista de precios en formato .xlsx para un proveedor.
- * POST /api/importar
+ * POST /v1/importar
  */
 export async function importarLista({ proveedor, file, fechaModificacion }) {
   const formData = new FormData();
@@ -62,7 +93,7 @@ export async function importarLista({ proveedor, file, fechaModificacion }) {
   formData.append('file', file);
   formData.append('fecha_modificacion', fechaModificacion || formatFechaModificacion(file));
 
-  const response = await fetch(`${API_BASE_URL}/api/importar`, {
+  const response = await fetch(`${API_BASE_URL}/v1/importar`, {
     method: 'POST',
     body: formData,
   });

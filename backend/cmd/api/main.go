@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/EzequielN24/PartSync/backend/internal/database"
 	"github.com/EzequielN24/PartSync/backend/internal/excel"
@@ -56,7 +57,13 @@ func main() {
 		mux.Handle("/", http.FileServer(http.FS(subFS)))
 	*/
 	log.Println("Servidor escuchando en http://localhost:8080")
-	if err := http.ListenAndServe(":8080", handler.WithCORS(mux)); err != nil {
+	srv := &http.Server{
+		Addr:         ":8080",
+		Handler:      handler.WithCORS(mux),
+		ReadTimeout:  5 * time.Second,
+		WriteTimeout: 10 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }
