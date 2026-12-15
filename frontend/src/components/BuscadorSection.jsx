@@ -17,7 +17,7 @@ import {
   Calculator,
 } from 'lucide-react';
 import { buscarRepuestos } from '../api/repuestos';
-import { getProveedorByKey } from '../config/proveedores';
+import { PROVEEDORES, getProveedorByKey } from '../config/proveedores';
 
 const PAGE_SIZE = 50;
 
@@ -97,8 +97,9 @@ export function BuscadorSection({ onGoToImport }) {
   const inputRef = useRef(null);
   const resultsCardRef = useRef(null);
   const abortRef = useRef(null);
+  const selectedProviderRef = useRef('TODOS');
 
-  const executeSearch = async (term, page = 1) => {
+  const executeSearch = async (term, page = 1, provider = selectedProviderRef.current) => {
     const trimmed = term.trim();
 
     if (abortRef.current) {
@@ -112,7 +113,6 @@ export function BuscadorSection({ onGoToImport }) {
       setError('');
       setLoading(false);
       setHasSearched(false);
-      setSelectedProvider('TODOS');
       setCurrentPage(1);
       setExpandedRowKey(null);
       return;
@@ -129,13 +129,13 @@ export function BuscadorSection({ onGoToImport }) {
       const data = await buscarRepuestos(trimmed, {
         page,
         limit: PAGE_SIZE,
+        proveedor: provider,
         signal: controller.signal,
       });
       setResults(data.items);
       setTotalResults(data.total);
       setTotalPages(data.totalPages);
       setCurrentPage(data.page);
-      setSelectedProvider('TODOS');
       setExpandedRowKey(null);
     } catch (err) {
       if (err.name === 'AbortError') return;
@@ -169,7 +169,7 @@ export function BuscadorSection({ onGoToImport }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    executeSearch(query, 1);
+    executeSearch(query, 1, selectedProviderRef.current);
   };
 
   const handleClear = () => {
@@ -200,13 +200,17 @@ export function BuscadorSection({ onGoToImport }) {
   };
 
   const handleProviderFilter = (prov) => {
+    selectedProviderRef.current = prov;
     setSelectedProvider(prov);
     setExpandedRowKey(null);
+    if (query.trim()) {
+      executeSearch(query, 1, prov);
+    }
   };
 
   const handlePageChange = (page) => {
     if (page < 1 || page > totalPages || page === currentPage) return;
-    executeSearch(query, page);
+    executeSearch(query, page, selectedProviderRef.current);
     resultsCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -224,21 +228,16 @@ export function BuscadorSection({ onGoToImport }) {
   }, [results]);
 
   const displayedResults = useMemo(() => {
-    const filtered =
-      selectedProvider === 'TODOS'
-        ? results
-        : results.filter((item) => (item.listaproveniente || 'SIN PROVEEDOR') === selectedProvider);
+    if (!sortConfig.key) return results;
 
-    if (!sortConfig.key) return filtered;
-
-    return [...filtered].sort((a, b) => {
+    return [...results].sort((a, b) => {
       const dir = sortConfig.direction === 'asc' ? 1 : -1;
       if (sortConfig.key === 'precio') {
         return (Number(a.precio) - Number(b.precio)) * dir;
       }
       return String(a[sortConfig.key] || '').localeCompare(String(b[sortConfig.key] || ''), 'es') * dir;
     });
-  }, [results, selectedProvider, sortConfig]);
+  }, [results, sortConfig]);
 
   const safePage = Math.min(currentPage, Math.max(1, totalPages));
   const startIndex = (safePage - 1) * PAGE_SIZE;
@@ -291,6 +290,33 @@ export function BuscadorSection({ onGoToImport }) {
             )}
           </div>
 
+          <div className="search-provider-wrap">
+            <select
+              className="search-provider-select"
+              aria-label="Filtrar por lista de precios"
+              value={selectedProvider}
+              onChange={(e) => handleProviderFilter(e.target.value)}
+            >
+              <option value="TODOS">Todas las listas</option>
+              {PROVEEDORES.filter((p) => p.activo).map((prov) =>
+                Array.isArray(prov.sublistas) ? (
+                  <optgroup key={prov.id} label={prov.nombre}>
+                    <option value={prov.id}>{prov.nombre} — Todas</option>
+                    {prov.sublistas.map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {prov.nombre} · {sub.nombre}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : (
+                  <option key={prov.id} value={prov.id}>
+                    {prov.nombre}
+                  </option>
+                )
+              )}
+            </select>
+          </div>
+
           <button type="submit" className="btn btn-primary" disabled={loading}>
             <Search size={18} />
             <span>Buscar</span>
@@ -309,7 +335,7 @@ export function BuscadorSection({ onGoToImport }) {
             type="button"
             className="btn btn-secondary"
             style={{ padding: '7px 12px', fontSize: '0.84rem' }}
-            onClick={() => executeSearch(query, currentPage)}
+            onClick={() => executeSearch(query, currentPage, selectedProviderRef.current)}
           >
             <RefreshCw size={15} />
             <span>Reintentar</span>
@@ -355,14 +381,31 @@ export function BuscadorSection({ onGoToImport }) {
             <div className="empty-logo-ring">
               <PackageSearch size={36} color="#334eac" />
             </div>
-            <h3>Sin resultados para &ldquo;{query.trim()}&rdquo;</h3>
+            <h3>
+              Sin resultados para &ldquo;{query.trim()}&rdquo;
+              {selectedProvider !== 'TODOS' && (
+                <> en {getProveedorByKey(selectedProvider)?.nombre || selectedProvider}</>
+              )}
+            </h3>
             <p>
               No encontramos repuestos que coincidan con ese código o descripción. Probá con otro
-              término o verificá que la lista del proveedor esté cargada.
+              término{selectedProvider !== 'TODOS' ? ', quitá el filtro de lista' : ''} o verificá que
+              la lista del proveedor esté cargada.
             </p>
-            <button type="button" className="btn btn-secondary" onClick={handleClear}>
-              Limpiar búsqueda
-            </button>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {selectedProvider !== 'TODOS' && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleProviderFilter('TODOS')}
+                >
+                  Buscar en todas las listas
+                </button>
+              )}
+              <button type="button" className="btn btn-secondary" onClick={handleClear}>
+                Limpiar búsqueda
+              </button>
+            </div>
           </div>
         )}
 
@@ -391,23 +434,26 @@ export function BuscadorSection({ onGoToImport }) {
                 )}
               </div>
 
-              {availableProviders.length > 1 && (
+              {(availableProviders.length > 1 || selectedProvider !== 'TODOS') && (
                 <div className="provider-filters" role="group" aria-label="Filtrar por proveedor">
                   <button
                     type="button"
                     className={`filter-chip ${selectedProvider === 'TODOS' ? 'active' : ''}`}
                     onClick={() => handleProviderFilter('TODOS')}
                   >
-                    Todos ({results.length})
+                    Todas las listas{selectedProvider === 'TODOS' ? ` (${results.length})` : ''}
                   </button>
                   {availableProviders.map(([prov, count]) => {
                     const provInfo = getProveedorByKey(prov);
+                    const isActive =
+                      selectedProvider !== 'TODOS' &&
+                      (selectedProvider === prov.toUpperCase() || selectedProvider === prov);
                     return (
                       <button
                         key={prov}
                         type="button"
-                        className={`filter-chip ${selectedProvider === prov ? 'active' : ''}`}
-                        onClick={() => handleProviderFilter(prov)}
+                        className={`filter-chip ${isActive ? 'active' : ''}`}
+                        onClick={() => handleProviderFilter(isActive ? 'TODOS' : prov)}
                       >
                         {provInfo?.logo && (
                           <img

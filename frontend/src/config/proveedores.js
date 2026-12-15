@@ -89,6 +89,22 @@ export const PROVEEDORES = [
       { id: 'TODO BUJE - RIVERTEC', nombre: 'Rivertec' },
     ],
   },
+  {
+    id: 'HP TRUCKS',
+    nombre: 'HP Trucks',
+    descripcion: 'Lista oficial de precios HP Trucks (.xlsx)',
+    logo: '/img/proveedores/hp_trucks.png',
+    acceptedExtensions: ['.xlsx'],
+    activo: true,
+  },
+  {
+    id: 'BMR',
+    nombre: 'BMR',
+    descripcion: 'Lista oficial de precios BMR (.xlsx)',
+    logo: '/img/proveedores/bmr.png',
+    acceptedExtensions: ['.xlsx'],
+    activo: true,
+  },
 ];
 
 export function getProveedorByKey(key) {

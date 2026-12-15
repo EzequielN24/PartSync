@@ -24,6 +24,7 @@ func (h *RepuestoHandler) RegisterRoutes(mux *http.ServeMux) {
 
 func (h *RepuestoHandler) Buscar(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query().Get("q")
+	proveedor := r.URL.Query().Get("proveedor")
 
 	page := 1
 	if p, err := strconv.Atoi(r.URL.Query().Get("page")); err == nil && p > 0 {
@@ -38,7 +39,7 @@ func (h *RepuestoHandler) Buscar(w http.ResponseWriter, r *http.Request) {
 		limit = 200
 	}
 
-	repuestos, total, err := h.service.Buscar(r.Context(), query, page, limit)
+	repuestos, total, err := h.service.Buscar(r.Context(), query, proveedor, page, limit)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return

@@ -13,10 +13,10 @@ async function parseErrorMessage(response, fallback) {
 }
 
 /**
- * Busca repuestos por código o descripción con paginación en el servidor.
- * GET /v1/repuestos?q={texto}&page={pagina}&limit={limite}
+ * Busca repuestos por código o descripción con paginación y filtro opcional por proveedor en el servidor.
+ * GET /v1/repuestos?q={texto}&page={pagina}&limit={limite}&proveedor={proveedor}
  */
-export async function buscarRepuestos(query, { page = 1, limit = 50, signal } = {}) {
+export async function buscarRepuestos(query, { page = 1, limit = 50, proveedor = '', signal } = {}) {
   const trimmed = query.trim();
   if (!trimmed) {
     return { items: [], total: 0, page: 1, limit, totalPages: 0 };
@@ -27,6 +27,10 @@ export async function buscarRepuestos(query, { page = 1, limit = 50, signal } = 
     page: String(page),
     limit: String(limit),
   });
+
+  if (proveedor && proveedor !== 'TODOS') {
+    params.set('proveedor', proveedor);
+  }
 
   const response = await fetch(`${API_BASE_URL}/v1/repuestos?${params.toString()}`, {
     method: 'GET',

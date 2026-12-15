@@ -12,7 +12,7 @@ import (
 type RepuestoRepository interface {
 	GetAll(ctx context.Context) ([]models.Repuesto, error)
 	GetByID(ctx context.Context, id uint) (*models.Repuesto, error)
-	Search(ctx context.Context, query string, page int, limit int) ([]models.Repuesto, int64, error)
+	Search(ctx context.Context, query string, proveedor string, page int, limit int) ([]models.Repuesto, int64, error)
 	Create(ctx context.Context, repuesto *models.Repuesto) error
 	ReplaceByLista(ctx context.Context, lista string, repuestos []models.Repuesto) error
 	Delete(ctx context.Context, id uint) error
@@ -42,7 +42,7 @@ func (r *repuestoRepo) GetByID(ctx context.Context, id uint) (*models.Repuesto, 
 	return &repuesto, nil
 }
 
-func (r *repuestoRepo) Search(ctx context.Context, query string, page int, limit int) ([]models.Repuesto, int64, error) {
+func (r *repuestoRepo) Search(ctx context.Context, query string, proveedor string, page int, limit int) ([]models.Repuesto, int64, error) {
 	var repuestos []models.Repuesto
 	var total int64
 
@@ -51,7 +51,16 @@ func (r *repuestoRepo) Search(ctx context.Context, query string, page int, limit
 
 	baseQuery := r.db.WithContext(ctx).
 		Model(&models.Repuesto{}).
-		Where("LOWER(codigo) LIKE ? OR LOWER(descripcion) LIKE ?", q, q)
+		Where("(LOWER(codigo) LIKE ? OR LOWER(descripcion) LIKE ?)", q, q)
+
+	prov := strings.ToLower(strings.TrimSpace(proveedor))
+	if prov != "" && prov != "todos" {
+		if prov == "todo buje" {
+			baseQuery = baseQuery.Where("LOWER(lista_proveniente) LIKE ?", "todo buje%")
+		} else {
+			baseQuery = baseQuery.Where("LOWER(lista_proveniente) = ?", prov)
+		}
+	}
 
 	if err := baseQuery.Count(&total).Error; err != nil {
 		return nil, 0, err

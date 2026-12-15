@@ -12,7 +12,7 @@ import (
 )
 
 type RepuestoService interface {
-	Buscar(ctx context.Context, query string, page int, limit int) ([]models.Repuesto, int64, error)
+	Buscar(ctx context.Context, query string, proveedor string, page int, limit int) ([]models.Repuesto, int64, error)
 	ObtenerTodos(ctx context.Context) ([]models.Repuesto, error)
 	ObtenerPorID(ctx context.Context, id uint) (*models.Repuesto, error)
 	ImportarLista(ctx context.Context, proveedor string, fecha string, file io.Reader) (int, error)
@@ -30,7 +30,7 @@ func NewRepuestoService(repo repository.RepuestoRepository, parsers map[string]e
 	}
 }
 
-func (s *repuestoService) Buscar(ctx context.Context, query string, page int, limit int) ([]models.Repuesto, int64, error) {
+func (s *repuestoService) Buscar(ctx context.Context, query string, proveedor string, page int, limit int) ([]models.Repuesto, int64, error) {
 	if strings.TrimSpace(query) == "" {
 		return []models.Repuesto{}, 0, nil
 	}
@@ -43,7 +43,7 @@ func (s *repuestoService) Buscar(ctx context.Context, query string, page int, li
 	if limit > 200 {
 		limit = 200
 	}
-	return s.repo.Search(ctx, query, page, limit)
+	return s.repo.Search(ctx, query, proveedor, page, limit)
 }
 
 func (s *repuestoService) ObtenerTodos(ctx context.Context) ([]models.Repuesto, error) {

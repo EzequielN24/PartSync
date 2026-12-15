@@ -42,6 +42,8 @@ func main() {
 		"TODO BUJE - FUNDICION": excel.NewTodoBujeFundicionParser(),
 		"TODO BUJE - PULMONES":  excel.NewTodoBujePulmonesParser(),
 		"TODO BUJE - RIVERTEC":  excel.NewTodoBujeRivertecParser(),
+		"HP TRUCKS":             excel.NewHpTrucksParser(),
+		"BMR":                   excel.NewBMRParser(),
 	}
 
 	svc := service.NewRepuestoService(repo, parsers)
